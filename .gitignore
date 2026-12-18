@@ -1,0 +1,14 @@
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+insurance-claims-api
+.env
+*.local
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
