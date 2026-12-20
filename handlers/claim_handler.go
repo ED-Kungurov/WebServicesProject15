@@ -1,123 +1,134 @@
 package handlers
 
 import (
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
+	"insurance-claims-api/apperror"
+	"insurance-claims-api/dto"
+	"insurance-claims-api/models"
+	"insurance-claims-api/repository"
 	"insurance-claims-api/services"
 )
 
-type statusInput struct {
-	Status string `json:"status"`
+type ClaimHandler struct {
+	service *services.ClaimService
 }
 
-func HomeHandler(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.Error(w, "Route not found", http.StatusNotFound)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
-		"service": "Insurance Claims API",
-		"routes": []string{
-			"GET /health",
-			"GET /claims",
-			"GET /claims/{id}",
-			"POST /claims",
-			"PATCH /claims/{id}/status",
-			"DELETE /claims/{id}",
-		},
-	})
+func NewClaimHandler(service *services.ClaimService) *ClaimHandler {
+	return &ClaimHandler{service: service}
 }
 
-func HealthHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
-		"status": "ok",
-	})
-}
+func (h *ClaimHandler) List(w http.ResponseWriter, r *http.Request) {
+	var filter repository.ClaimFilter
 
-func GetClaimsHandler(w http.ResponseWriter, r *http.Request) {
-	status := r.URL.Query().Get("status")
-	list := services.GetAllClaims(status)
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(list)
-}
-
-func GetClaimByIDHandler(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		http.Error(w, "Invalid claim ID", http.StatusBadRequest)
-		return
-	}
-
-	claim, found := services.GetClaimByID(id)
-	if !found {
-		http.Error(w, "Claim not found", http.StatusNotFound)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(claim)
-}
-
-func CreateClaimHandler(w http.ResponseWriter, r *http.Request) {
-	var input services.Claim
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		http.Error(w, "Invalid JSON body", http.StatusBadRequest)
-		return
-	}
-
-	created, err := services.CreateClaim(input)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(created)
-}
-
-func UpdateClaimStatusHandler(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		http.Error(w, "Invalid claim ID", http.StatusBadRequest)
-		return
-	}
-
-	var body statusInput
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "Invalid JSON body", http.StatusBadRequest)
-		return
-	}
-
-	updated, err := services.UpdateClaimStatus(id, body.Status)
-	if err != nil {
-		if err.Error() == "not found" {
-			http.Error(w, "Claim not found", http.StatusNotFound)
+	if rawPolicy := strings.TrimSpace(r.URL.Query().Get("policyId")); rawPolicy != "" {
+		pid, err := strconv.ParseInt(rawPolicy, 10, 64)
+		if err != nil || pid <= 0 {
+			apperror.WriteError(w, apperror.Validation("некорректный параметр policyId"))
 			return
 		}
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		filter.PolicyID = &pid
+	}
+
+	if rawUser := strings.TrimSpace(r.URL.Query().Get("userId")); rawUser != "" {
+		uid, err := strconv.ParseInt(rawUser, 10, 64)
+		if err != nil || uid <= 0 {
+			apperror.WriteError(w, apperror.Validation("некорректный параметр userId"))
+			return
+		}
+		filter.UserID = &uid
+	}
+
+	if rawStatus := strings.TrimSpace(r.URL.Query().Get("status")); rawStatus != "" {
+		st := models.ClaimStatus(rawStatus)
+		filter.Status = &st
+	}
+
+	list, err := h.service.List(r.Context(), filter)
+	if err != nil {
+		apperror.WriteError(w, err)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(updated)
+	writeJSON(w, http.StatusOK, dto.NewClaimResponses(list))
 }
 
-func DeleteClaimHandler(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
+func (h *ClaimHandler) GetByID(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r)
 	if err != nil {
-		http.Error(w, "Invalid claim ID", http.StatusBadRequest)
+		apperror.WriteError(w, err)
 		return
 	}
 
-	if !services.DeleteClaim(id) {
-		http.Error(w, "Claim not found", http.StatusNotFound)
+	claim, err := h.service.GetByID(r.Context(), id)
+	if err != nil {
+		apperror.WriteError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, dto.NewClaimResponse(claim))
+}
+
+func (h *ClaimHandler) Create(w http.ResponseWriter, r *http.Request) {
+	var req dto.CreateClaimRequest
+	if err := decodeJSON(r, &req); err != nil {
+		apperror.WriteError(w, err)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		apperror.WriteError(w, apperror.Validation(err.Error()))
+		return
+	}
+
+	created, err := h.service.Create(r.Context(), req)
+	if err != nil {
+		apperror.WriteError(w, err)
+		return
+	}
+
+	resp := dto.NewClaimResponse(created)
+	w.Header().Set("Location", fmt.Sprintf("/api/claims/%d", resp.ID))
+	writeJSON(w, http.StatusCreated, resp)
+}
+
+func (h *ClaimHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r)
+	if err != nil {
+		apperror.WriteError(w, err)
+		return
+	}
+
+	var req dto.UpdateClaimStatusRequest
+	if err := decodeJSON(r, &req); err != nil {
+		apperror.WriteError(w, err)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		apperror.WriteError(w, apperror.Validation(err.Error()))
+		return
+	}
+
+	updated, err := h.service.UpdateStatus(r.Context(), id, req)
+	if err != nil {
+		apperror.WriteError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, dto.NewClaimResponse(updated))
+}
+
+func (h *ClaimHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r)
+	if err != nil {
+		apperror.WriteError(w, err)
+		return
+	}
+
+	if err := h.service.Delete(r.Context(), id); err != nil {
+		apperror.WriteError(w, err)
 		return
 	}
 
