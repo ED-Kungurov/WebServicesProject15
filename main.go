@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -19,14 +19,18 @@ import (
 )
 
 func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		log.Fatalf("config error: %v", err)
+		logger.Error("config error", "err", err)
+		os.Exit(1)
 	}
 
 	db, err := database.Open(context.Background(), cfg.DBDSN)
 	if err != nil {
-		log.Fatalf("database error: %v", err)
+		logger.Error("database error", "err", err)
+		os.Exit(1)
 	}
 	defer db.Close()
 
@@ -34,16 +38,18 @@ func main() {
 	policyRepo := repository.NewPostgresPolicyRepository(db.DB)
 	claimRepo := repository.NewPostgresClaimRepository(db.DB)
 
+	authService := services.NewAuthService(userRepo, cfg.JWTSecret, cfg.JWTTTL)
 	policyService := services.NewPolicyService(policyRepo, userRepo)
 	claimService := services.NewClaimService(claimRepo, policyRepo)
 
 	healthHandler := handlers.NewHealthHandler(db)
+	authHandler := handlers.NewAuthHandler(authService)
 	policyHandler := handlers.NewPolicyHandler(policyService)
 	claimHandler := handlers.NewClaimHandler(claimService)
 
 	srv := &http.Server{
 		Addr:              cfg.Port,
-		Handler:           routes.SetupRoutes(healthHandler, policyHandler, claimHandler),
+		Handler:           routes.SetupRoutes(healthHandler, authHandler, policyHandler, claimHandler, cfg.JWTSecret, logger),
 		ReadTimeout:       5 * time.Second,
 		WriteTimeout:      10 * time.Second,
 		ReadHeaderTimeout: 2 * time.Second,
@@ -51,9 +57,10 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("Starting %s on %s", cfg.AppName, cfg.Port)
+		logger.Info("server starting", "app", cfg.AppName, "addr", cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("server error: %v", err)
+			logger.Error("server error", "err", err)
+			os.Exit(1)
 		}
 	}()
 
@@ -65,6 +72,6 @@ func main() {
 	defer cancel()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		log.Printf("shutdown error: %v", err)
+		logger.Error("shutdown error", "err", err)
 	}
 }

@@ -46,7 +46,20 @@ func (s *PolicyService) Create(ctx context.Context, userID int64, req dto.Create
 	}
 
 	ownerID := userID
-	if ownerID <= 0 {
+	if auth, ok := models.AuthFromContext(ctx); ok {
+		if auth.Role == models.RoleClient {
+			if req.UserID > 0 && req.UserID != auth.UserID {
+				return models.Policy{}, apperror.Forbidden("клиент не может создавать полис для другого пользователя")
+			}
+			ownerID = auth.UserID
+		} else if ownerID <= 0 {
+			if req.UserID > 0 {
+				ownerID = req.UserID
+			} else {
+				ownerID = auth.UserID
+			}
+		}
+	} else if ownerID <= 0 {
 		ownerID = req.UserID
 	}
 	if ownerID <= 0 {
@@ -85,7 +98,14 @@ func (s *PolicyService) GetByID(ctx context.Context, id int64) (models.Policy, e
 	if id <= 0 {
 		return models.Policy{}, apperror.InvalidInput("некорректный id полиса")
 	}
-	return s.policyRepo.GetByID(ctx, id)
+	policy, err := s.policyRepo.GetByID(ctx, id)
+	if err != nil {
+		return models.Policy{}, err
+	}
+	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient && policy.UserID != auth.UserID {
+		return models.Policy{}, apperror.Forbidden("доступ к чужому полису запрещён")
+	}
+	return policy, nil
 }
 
 func (s *PolicyService) GetByNumber(ctx context.Context, policyNumber string) (models.Policy, error) {
@@ -93,12 +113,26 @@ func (s *PolicyService) GetByNumber(ctx context.Context, policyNumber string) (m
 	if trimmed == "" {
 		return models.Policy{}, apperror.InvalidInput("номер полиса обязателен")
 	}
-	return s.policyRepo.GetByNumber(ctx, trimmed)
+	policy, err := s.policyRepo.GetByNumber(ctx, trimmed)
+	if err != nil {
+		return models.Policy{}, err
+	}
+	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient && policy.UserID != auth.UserID {
+		return models.Policy{}, apperror.Forbidden("доступ к чужому полису запрещён")
+	}
+	return policy, nil
 }
 
 func (s *PolicyService) List(ctx context.Context, filter repository.PolicyFilter) ([]models.Policy, error) {
 	if filter.Status != nil && !filter.Status.IsValid() {
 		return nil, apperror.InvalidInput("недопустимый статус полиса")
+	}
+	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient {
+		if filter.UserID != nil && *filter.UserID != auth.UserID {
+			return nil, apperror.Forbidden("доступ к чужим полисам запрещён")
+		}
+		uid := auth.UserID
+		filter.UserID = &uid
 	}
 	return s.policyRepo.List(ctx, filter)
 }
@@ -115,6 +149,9 @@ func (s *PolicyService) UpdateStatus(ctx context.Context, id int64, req dto.Upda
 	if err != nil {
 		return models.Policy{}, err
 	}
+	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient && current.UserID != auth.UserID {
+		return models.Policy{}, apperror.Forbidden("управление чужим полисом запрещено")
+	}
 
 	target := models.PolicyStatus(strings.TrimSpace(req.Status))
 	if !CanTransitionPolicyStatus(current.Status, target) {
@@ -129,6 +166,15 @@ func (s *PolicyService) UpdateStatus(ctx context.Context, id int64, req dto.Upda
 func (s *PolicyService) Delete(ctx context.Context, id int64) error {
 	if id <= 0 {
 		return apperror.InvalidInput("некорректный id полиса")
+	}
+	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient {
+		current, err := s.policyRepo.GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if current.UserID != auth.UserID {
+			return apperror.Forbidden("удаление чужого полиса запрещено")
+		}
 	}
 	return s.policyRepo.Delete(ctx, id)
 }

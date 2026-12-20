@@ -31,6 +31,8 @@ func (h *HealthHandler) Home(w http.ResponseWriter, r *http.Request) {
 		"service": "Insurance Claims API",
 		"routes": []string{
 			"GET /health",
+			"POST /api/auth/register",
+			"POST /api/auth/login",
 			"GET /api/policies",
 			"POST /api/policies",
 			"GET /api/policies/{id}",
