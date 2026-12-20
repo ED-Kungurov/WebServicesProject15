@@ -1,0 +1,9 @@
+insurance-claims-api
+vendor/
+*.out
+*.test
+go.mod
+go.sum
+.env
+.env.*
+!.env.example
