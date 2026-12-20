@@ -7,7 +7,7 @@ import (
 	"insurance-claims-api/models"
 )
 
-// CreateClaimRequest содержит данные для подачи нового страхового случая
+// CreateClaimRequest - тело запроса на создание страховой заявки
 type CreateClaimRequest struct {
 	PolicyID      int64   `json:"policyId"`
 	IncidentDate  string  `json:"incidentDate"`
@@ -34,7 +34,7 @@ func (r CreateClaimRequest) Validate() error {
 	return errs.result()
 }
 
-// ParseIncidentDate разбирает IncidentDate в формате YYYY-MM-DD
+// ParseIncidentDate переводит IncidentDate из YYYY-MM-DD в time.Time
 func (r CreateClaimRequest) ParseIncidentDate() (time.Time, error) {
 	parsed, msg := parseDate(r.IncidentDate)
 	if msg != "" {
@@ -43,7 +43,7 @@ func (r CreateClaimRequest) ParseIncidentDate() (time.Time, error) {
 	return parsed, nil
 }
 
-// UpdateClaimStatusRequest содержит данные для смены статуса заявки и суммы выплаты
+// UpdateClaimStatusRequest - запрос на смену статуса заявки и (опционально) суммы выплаты
 type UpdateClaimStatusRequest struct {
 	Status         string   `json:"status"`
 	ApprovedAmount *float64 `json:"approvedAmount,omitempty"`
@@ -68,7 +68,7 @@ func (r UpdateClaimStatusRequest) Validate() error {
 	return errs.result()
 }
 
-// ClaimResponse — публичное представление models.Claim
+// ClaimResponse - заявка в том виде, в котором отдаём её в JSON
 type ClaimResponse struct {
 	ID             int64     `json:"id"`
 	PolicyID       int64     `json:"policyId"`

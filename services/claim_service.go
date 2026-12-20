@@ -21,7 +21,7 @@ var (
 		{
 			ID:           1,
 			PolicyNumber: "POL-2026-001",
-			HolderName:   "Иван Петров",
+			HolderName:   "Айдархан Абдурахман",
 			Amount:       150000,
 			Status:       "submitted",
 			Description:  "Повреждение бампера при ДТП",
@@ -29,7 +29,7 @@ var (
 		{
 			ID:           2,
 			PolicyNumber: "POL-2026-002",
-			HolderName:   "Анна Сидорова",
+			HolderName:   "Алексей Лукьянов",
 			Amount:       85000,
 			Status:       "under_review",
 			Description:  "Залив квартиры соседями",
@@ -37,10 +37,10 @@ var (
 		{
 			ID:           3,
 			PolicyNumber: "POL-2026-003",
-			HolderName:   "Алексей Смирнов",
+			HolderName:   "Попов Дмитрий",
 			Amount:       320000,
 			Status:       "approved",
-			Description:  "Страховой случай по КАСКО",
+			Description:  "Страховой случай",
 		},
 	}
 )

@@ -2,7 +2,7 @@ package models
 
 import "time"
 
-// ClaimStatus описывает этап урегулирования страхового случая
+// ClaimStatus - на каком этапе сейчас страховой случай
 type ClaimStatus string
 
 const (
@@ -26,7 +26,7 @@ func (s ClaimStatus) IsValid() bool {
 	}
 }
 
-// Claim соответствует таблице claims
+// Claim - строка из таблицы claims
 type Claim struct {
 	ID             int64
 	PolicyID       int64

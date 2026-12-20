@@ -20,7 +20,7 @@ const (
 	defaultConnMaxIdleTime = 5 * time.Minute
 )
 
-// PoolConfig задаёт параметры пула соединений для *sql.DB
+// PoolConfig хранит настройки пула соединений для *sql.DB
 type PoolConfig struct {
 	MaxOpenConns    int
 	MaxIdleConns    int
@@ -28,7 +28,7 @@ type PoolConfig struct {
 	ConnMaxIdleTime time.Duration
 }
 
-// DefaultPoolConfig возвращает базовые настройки пула соединений для PostgreSQL
+// DefaultPoolConfig возвращает дефолтные настройки пула под PostgreSQL
 func DefaultPoolConfig() PoolConfig {
 	return PoolConfig{
 		MaxOpenConns:    defaultMaxOpenConns,
@@ -57,18 +57,18 @@ func (p PoolConfig) validate() error {
 	return nil
 }
 
-// DB оборачивает *sql.DB и добавляет метод Ping с контекстом для health-check
+// DB оборачивает *sql.DB и добавляет Ping с контекстом для /health
 type DB struct {
 	*sql.DB
 }
 
-// Open подключается к PostgreSQL через драйвер pgx/v5/stdlib с базовыми
-// настройками пула и проверяет соединение вызовом Ping
+// Open подключается к PostgreSQL через pgx/v5/stdlib с дефолтным пулом
+// и сразу проверяет связь через Ping
 func Open(ctx context.Context, dsn string) (*DB, error) {
 	return OpenWithPool(ctx, dsn, DefaultPoolConfig())
 }
 
-// OpenWithPool подключается к PostgreSQL с заданными настройками пула и проверяет соединение
+// OpenWithPool подключается к PostgreSQL с кастомными настройками пула и проверяет связь
 func OpenWithPool(ctx context.Context, dsn string, pool PoolConfig) (*DB, error) {
 	if strings.TrimSpace(dsn) == "" {
 		return nil, errors.New("database DSN must not be empty")
@@ -96,8 +96,8 @@ func OpenWithPool(ctx context.Context, dsn string, pool PoolConfig) (*DB, error)
 	return db, nil
 }
 
-// Ping проверяет доступность БД с учётом ctx. Если у ctx нет дедлайна
-// задаётся таймаут по умолчанию, чтобы health-check не зависал бесконечно
+// Ping проверяет, что БД отвечает; если у ctx нет дедлайна, ставим таймаут,
+// чтобы /health не подвис навсегда
 func (db *DB) Ping(ctx context.Context) error {
 	if db == nil || db.DB == nil {
 		return errors.New("database is not initialized")

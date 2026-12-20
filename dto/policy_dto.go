@@ -7,7 +7,7 @@ import (
 	"insurance-claims-api/models"
 )
 
-// CreatePolicyRequest содержит данные для создания страхового полиса
+// CreatePolicyRequest - тело запроса на создание полиса
 type CreatePolicyRequest struct {
 	UserID        int64   `json:"userId,omitempty"`
 	PolicyNumber  string  `json:"policyNumber"`
@@ -65,7 +65,7 @@ func (r CreatePolicyRequest) Validate() error {
 	return errs.result()
 }
 
-// ParseDates разбирает ValidFrom и ValidTo после валидации
+// ParseDates переводит ValidFrom и ValidTo из строк в time.Time
 func (r CreatePolicyRequest) ParseDates() (time.Time, time.Time, error) {
 	errs := make(ValidationErrors)
 	from, fromMsg := parseDate(r.ValidFrom)
@@ -84,7 +84,7 @@ func (r CreatePolicyRequest) ParseDates() (time.Time, time.Time, error) {
 	return from, to, nil
 }
 
-// UpdatePolicyStatusRequest содержит данные для смены статуса полиса
+// UpdatePolicyStatusRequest - тело запроса на смену статуса полиса
 type UpdatePolicyStatusRequest struct {
 	Status string `json:"status"`
 }
@@ -102,7 +102,7 @@ func (r UpdatePolicyStatusRequest) Validate() error {
 	return errs.result()
 }
 
-// PolicyResponse - публичное представление models.Policy
+// PolicyResponse - полис в том виде, в котором отдаём его в JSON
 type PolicyResponse struct {
 	ID            int64   `json:"id"`
 	UserID        int64   `json:"userId"`

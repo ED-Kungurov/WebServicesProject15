@@ -8,13 +8,13 @@ import (
 	"time"
 )
 
-// DateLayout — канонический ISO-формат календарной даты для полей DATE в JSON
+// DateLayout - формат даты для JSON-полей типа DATE (YYYY-MM-DD)
 const DateLayout = "2006-01-02"
 
-// maxNumericAmount соответствует ограничению NUMERIC(14, 2) в PostgreSQL
+// maxNumericAmount - потолок для колонки NUMERIC(14, 2) в PostgreSQL
 const maxNumericAmount = 999999999999.99
 
-// ValidationErrors сопоставляет имена невалидных полей JSON с текстом ошибки
+// ValidationErrors хранит ошибки валидации в виде «поле -> причина»
 type ValidationErrors map[string]string
 
 func (e ValidationErrors) Error() string {

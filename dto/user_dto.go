@@ -12,7 +12,7 @@ const (
 	maxPasswordBytes = 72
 )
 
-// RegisterRequest содержит данные для регистрации пользователя
+// RegisterRequest - тело запроса на регистрацию
 type RegisterRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
@@ -41,7 +41,7 @@ func (r RegisterRequest) Validate() error {
 	return errs.result()
 }
 
-// LoginRequest содержит данные для входа пользователя
+// LoginRequest - тело запроса на вход
 type LoginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
@@ -60,7 +60,7 @@ func (r LoginRequest) Validate() error {
 	return errs.result()
 }
 
-// UserResponse — публичное представление models.User без PasswordHash
+// UserResponse - данные пользователя для ответа API без PasswordHash
 type UserResponse struct {
 	ID        int64     `json:"id"`
 	Email     string    `json:"email"`
@@ -68,7 +68,7 @@ type UserResponse struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-// AuthResponse возвращается после успешной регистрации или входа
+// AuthResponse - ответ после успешного входа или регистрации
 type AuthResponse struct {
 	Token string       `json:"token"`
 	User  UserResponse `json:"user"`

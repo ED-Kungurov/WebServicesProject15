@@ -2,7 +2,7 @@ package models
 
 import "time"
 
-// PolicyType описывает категорию страхования полиса
+// PolicyType - вид страхового полиса
 type PolicyType string
 
 const (
@@ -20,7 +20,7 @@ func (t PolicyType) IsValid() bool {
 	}
 }
 
-// PolicyStatus описывает текущее состояние полиса
+// PolicyStatus - текущий статус полиса
 type PolicyStatus string
 
 const (
@@ -38,7 +38,7 @@ func (s PolicyStatus) IsValid() bool {
 	}
 }
 
-// Policy соответствует таблице policies
+// Policy - строка из таблицы policies
 type Policy struct {
 	ID            int64
 	UserID        int64
