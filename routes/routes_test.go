@@ -113,8 +113,8 @@ func TestPolicyStatusRequiresAdjusterRole(t *testing.T) {
 		body   string
 	}{
 		{method: http.MethodPatch, path: "/api/policies/1", body: `{"status":"cancelled"}`},
-		{method: http.MethodPatch, path: "/api/policies/1/status", body: `{"status":"cancelled"}`},
 		{method: http.MethodDelete, path: "/api/policies/1"},
+		{method: http.MethodPatch, path: "/api/claims/1", body: `{"status":"under_review"}`},
 		{method: http.MethodDelete, path: "/api/claims/1"},
 	} {
 		var bodyReader io.Reader

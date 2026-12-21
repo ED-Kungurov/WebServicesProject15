@@ -267,42 +267,6 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
-  /api/policies/{id}/status:
-    patch:
-      tags:
-        - Policies
-      summary: Изменить статус полиса (алиас PATCH /api/policies/{id}, только adjuster)
-      operationId: updatePolicyStatusAlias
-      security:
-        - BearerAuth: []
-      parameters:
-        - $ref: "#/components/parameters/ResourceID"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdatePolicyStatusRequest"
-      responses:
-        "200":
-          description: Статус полиса обновлён
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PolicyResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "500":
-          $ref: "#/components/responses/InternalError"
-
   /api/claims:
     get:
       tags:
@@ -476,42 +440,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-        "500":
-          $ref: "#/components/responses/InternalError"
-
-  /api/claims/{id}/status:
-    patch:
-      tags:
-        - Claims
-      summary: Изменить статус заявки (алиас PATCH /api/claims/{id}, только adjuster)
-      operationId: updateClaimStatusAlias
-      security:
-        - BearerAuth: []
-      parameters:
-        - $ref: "#/components/parameters/ResourceID"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateClaimStatusRequest"
-      responses:
-        "200":
-          description: Статус заявки обновлён
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ClaimResponse"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalError"
 

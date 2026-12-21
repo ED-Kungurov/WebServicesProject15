@@ -42,14 +42,12 @@ func SetupRoutes(
 	mux.Handle("POST /api/policies", protected(policies.Create))
 	mux.Handle("GET /api/policies/{id}", protected(policies.GetByID))
 	mux.Handle("PATCH /api/policies/{id}", adjuster(policies.UpdateStatus))
-	mux.Handle("PATCH /api/policies/{id}/status", adjuster(policies.UpdateStatus))
 	mux.Handle("DELETE /api/policies/{id}", adjuster(policies.Delete))
 
 	mux.Handle("GET /api/claims", protected(claims.List))
 	mux.Handle("POST /api/claims", protected(claims.Create))
 	mux.Handle("GET /api/claims/{id}", protected(claims.GetByID))
 	mux.Handle("PATCH /api/claims/{id}", adjuster(claims.UpdateStatus))
-	mux.Handle("PATCH /api/claims/{id}/status", adjuster(claims.UpdateStatus))
 	mux.Handle("DELETE /api/claims/{id}", adjuster(claims.Delete))
 
 	var handler http.Handler = mux
