@@ -40,8 +40,8 @@ func (r *PostgresUserRepository) Create(ctx context.Context, user models.User) (
 		return models.User{}, mapQueryError(
 			err,
 			"create user",
-			"пользователь не найден",
-			"пользователь с таким email уже существует",
+			"user not found",
+			"user with this email already exists",
 			"",
 		)
 	}
@@ -56,7 +56,7 @@ func (r *PostgresUserRepository) GetByID(ctx context.Context, id int64) (models.
 
 	user, err := scanUser(r.db.QueryRowContext(ctx, query, id))
 	if err != nil {
-		return models.User{}, mapQueryError(err, "get user by id", "пользователь не найден", "", "")
+		return models.User{}, mapQueryError(err, "get user by id", "user not found", "", "")
 	}
 	return user, nil
 }
@@ -69,7 +69,7 @@ func (r *PostgresUserRepository) GetByEmail(ctx context.Context, email string) (
 
 	user, err := scanUser(r.db.QueryRowContext(ctx, query, email))
 	if err != nil {
-		return models.User{}, mapQueryError(err, "get user by email", "пользователь не найден", "", "")
+		return models.User{}, mapQueryError(err, "get user by email", "user not found", "", "")
 	}
 	return user, nil
 }

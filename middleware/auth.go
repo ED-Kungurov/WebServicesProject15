@@ -17,13 +17,13 @@ func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rawHeader := strings.TrimSpace(r.Header.Get("Authorization"))
 			if rawHeader == "" {
-				apperror.WriteError(w, apperror.Unauthorized("отсутствует заголовок Authorization"))
+				apperror.WriteError(w, apperror.Unauthorized("missing Authorization header"))
 				return
 			}
 
 			parts := strings.SplitN(rawHeader, " ", 2)
 			if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
-				apperror.WriteError(w, apperror.Unauthorized("ожидается формат Authorization: Bearer <token>"))
+				apperror.WriteError(w, apperror.Unauthorized("expected Authorization: Bearer <token>"))
 				return
 			}
 
@@ -44,12 +44,12 @@ func RequireRole(roles ...string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			auth, ok := models.AuthFromContext(r.Context())
 			if !ok {
-				apperror.WriteError(w, apperror.Unauthorized("требуется авторизация"))
+				apperror.WriteError(w, apperror.Unauthorized("authentication required"))
 				return
 			}
 
 			if !slices.Contains(roles, string(auth.Role)) {
-				apperror.WriteError(w, apperror.Forbidden("недостаточно прав доступа"))
+				apperror.WriteError(w, apperror.Forbidden("insufficient permissions"))
 				return
 			}
 

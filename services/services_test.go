@@ -25,7 +25,7 @@ func (r *fakeUserRepo) Create(_ context.Context, user models.User) (models.User,
 func (r *fakeUserRepo) GetByID(_ context.Context, id int64) (models.User, error) {
 	user, ok := r.users[id]
 	if !ok {
-		return models.User{}, apperror.NotFound("пользователь не найден")
+		return models.User{}, apperror.NotFound("user not found")
 	}
 	return user, nil
 }
@@ -36,7 +36,7 @@ func (r *fakeUserRepo) GetByEmail(_ context.Context, email string) (models.User,
 			return u, nil
 		}
 	}
-	return models.User{}, apperror.NotFound("пользователь не найден")
+	return models.User{}, apperror.NotFound("user not found")
 }
 
 type fakePolicyRepo struct {
@@ -54,7 +54,7 @@ func (r *fakePolicyRepo) Create(_ context.Context, p models.Policy) (models.Poli
 func (r *fakePolicyRepo) GetByID(_ context.Context, id int64) (models.Policy, error) {
 	p, ok := r.policies[id]
 	if !ok {
-		return models.Policy{}, apperror.NotFound("полис не найден")
+		return models.Policy{}, apperror.NotFound("policy not found")
 	}
 	return p, nil
 }
@@ -65,7 +65,7 @@ func (r *fakePolicyRepo) GetByNumber(_ context.Context, number string) (models.P
 			return p, nil
 		}
 	}
-	return models.Policy{}, apperror.NotFound("полис не найден")
+	return models.Policy{}, apperror.NotFound("policy not found")
 }
 
 func (r *fakePolicyRepo) List(_ context.Context, filter repository.PolicyFilter) ([]models.Policy, error) {
@@ -85,7 +85,7 @@ func (r *fakePolicyRepo) List(_ context.Context, filter repository.PolicyFilter)
 func (r *fakePolicyRepo) UpdateStatus(_ context.Context, id int64, status models.PolicyStatus) (models.Policy, error) {
 	p, ok := r.policies[id]
 	if !ok {
-		return models.Policy{}, apperror.NotFound("полис не найден")
+		return models.Policy{}, apperror.NotFound("policy not found")
 	}
 	p.Status = status
 	r.policies[id] = p
@@ -94,7 +94,7 @@ func (r *fakePolicyRepo) UpdateStatus(_ context.Context, id int64, status models
 
 func (r *fakePolicyRepo) Delete(_ context.Context, id int64) error {
 	if _, ok := r.policies[id]; !ok {
-		return apperror.NotFound("полис не найден")
+		return apperror.NotFound("policy not found")
 	}
 	delete(r.policies, id)
 	return nil
@@ -115,7 +115,7 @@ func (r *fakeClaimRepo) Create(_ context.Context, c models.Claim) (models.Claim,
 func (r *fakeClaimRepo) GetByID(_ context.Context, id int64) (models.Claim, error) {
 	c, ok := r.claims[id]
 	if !ok {
-		return models.Claim{}, apperror.NotFound("заявка не найдена")
+		return models.Claim{}, apperror.NotFound("claim not found")
 	}
 	return c, nil
 }
@@ -137,7 +137,7 @@ func (r *fakeClaimRepo) List(_ context.Context, filter repository.ClaimFilter) (
 func (r *fakeClaimRepo) UpdateStatus(_ context.Context, id int64, status models.ClaimStatus, approvedAmount *float64) (models.Claim, error) {
 	c, ok := r.claims[id]
 	if !ok {
-		return models.Claim{}, apperror.NotFound("заявка не найдена")
+		return models.Claim{}, apperror.NotFound("claim not found")
 	}
 	c.Status = status
 	if approvedAmount != nil {
@@ -150,7 +150,7 @@ func (r *fakeClaimRepo) UpdateStatus(_ context.Context, id int64, status models.
 
 func (r *fakeClaimRepo) Delete(_ context.Context, id int64) error {
 	if _, ok := r.claims[id]; !ok {
-		return apperror.NotFound("заявка не найдена")
+		return apperror.NotFound("claim not found")
 	}
 	delete(r.claims, id)
 	return nil

@@ -61,9 +61,9 @@ func (r *PostgresClaimRepository) Create(ctx context.Context, claim models.Claim
 		return models.Claim{}, mapQueryError(
 			err,
 			"create claim",
-			"заявка не найдена",
+			"claim not found",
 			"",
-			"указанный полис не существует",
+			"specified policy does not exist",
 		)
 	}
 	return created, nil
@@ -77,7 +77,7 @@ func (r *PostgresClaimRepository) GetByID(ctx context.Context, id int64) (models
 
 	claim, err := scanClaim(r.db.QueryRowContext(ctx, query, id))
 	if err != nil {
-		return models.Claim{}, mapQueryError(err, "get claim by id", "заявка не найдена", "", "")
+		return models.Claim{}, mapQueryError(err, "get claim by id", "claim not found", "", "")
 	}
 	return claim, nil
 }
@@ -148,7 +148,7 @@ func (r *PostgresClaimRepository) UpdateStatus(ctx context.Context, id int64, st
 		id,
 	))
 	if err != nil {
-		return models.Claim{}, mapQueryError(err, "update claim status", "заявка не найдена", "", "")
+		return models.Claim{}, mapQueryError(err, "update claim status", "claim not found", "", "")
 	}
 	return updated, nil
 }
@@ -158,14 +158,14 @@ func (r *PostgresClaimRepository) Delete(ctx context.Context, id int64) error {
 
 	res, err := r.db.ExecContext(ctx, query, id)
 	if err != nil {
-		return mapDeleteError(err, "delete claim", "невозможно удалить заявку")
+		return mapDeleteError(err, "delete claim", "cannot delete claim")
 	}
 	affected, err := res.RowsAffected()
 	if err != nil {
 		return fmt.Errorf("delete claim rows affected: %w", err)
 	}
 	if affected == 0 {
-		return apperror.NotFound("заявка не найдена")
+		return apperror.NotFound("claim not found")
 	}
 	return nil
 }

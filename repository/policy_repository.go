@@ -63,9 +63,9 @@ func (r *PostgresPolicyRepository) Create(ctx context.Context, policy models.Pol
 		return models.Policy{}, mapQueryError(
 			err,
 			"create policy",
-			"полис не найден",
-			"полис с таким номером уже существует",
-			"указанный пользователь не существует",
+			"policy not found",
+			"policy with this number already exists",
+			"specified user does not exist",
 		)
 	}
 	return created, nil
@@ -79,7 +79,7 @@ func (r *PostgresPolicyRepository) GetByID(ctx context.Context, id int64) (model
 
 	policy, err := scanPolicy(r.db.QueryRowContext(ctx, query, id))
 	if err != nil {
-		return models.Policy{}, mapQueryError(err, "get policy by id", "полис не найден", "", "")
+		return models.Policy{}, mapQueryError(err, "get policy by id", "policy not found", "", "")
 	}
 	return policy, nil
 }
@@ -92,7 +92,7 @@ func (r *PostgresPolicyRepository) GetByNumber(ctx context.Context, policyNumber
 
 	policy, err := scanPolicy(r.db.QueryRowContext(ctx, query, policyNumber))
 	if err != nil {
-		return models.Policy{}, mapQueryError(err, "get policy by number", "полис не найден", "", "")
+		return models.Policy{}, mapQueryError(err, "get policy by number", "policy not found", "", "")
 	}
 	return policy, nil
 }
@@ -149,7 +149,7 @@ func (r *PostgresPolicyRepository) UpdateStatus(ctx context.Context, id int64, s
 
 	updated, err := scanPolicy(r.db.QueryRowContext(ctx, query, status, id))
 	if err != nil {
-		return models.Policy{}, mapQueryError(err, "update policy status", "полис не найден", "", "")
+		return models.Policy{}, mapQueryError(err, "update policy status", "policy not found", "", "")
 	}
 	return updated, nil
 }
@@ -159,14 +159,14 @@ func (r *PostgresPolicyRepository) Delete(ctx context.Context, id int64) error {
 
 	res, err := r.db.ExecContext(ctx, query, id)
 	if err != nil {
-		return mapDeleteError(err, "delete policy", "невозможно удалить полис: к нему привязаны заявки")
+		return mapDeleteError(err, "delete policy", "cannot delete policy with existing claims")
 	}
 	affected, err := res.RowsAffected()
 	if err != nil {
 		return fmt.Errorf("delete policy rows affected: %w", err)
 	}
 	if affected == 0 {
-		return apperror.NotFound("полис не найден")
+		return apperror.NotFound("policy not found")
 	}
 	return nil
 }

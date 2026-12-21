@@ -27,7 +27,7 @@ func Recoverer(logger *slog.Logger) func(http.Handler) http.Handler {
 						"panic", fmt.Sprint(rec),
 						"stack", string(debug.Stack()),
 					)
-					apperror.WriteError(w, apperror.Internal("внутренняя ошибка сервера", nil))
+					apperror.WriteError(w, apperror.Internal("internal server error", nil))
 				}
 			}()
 

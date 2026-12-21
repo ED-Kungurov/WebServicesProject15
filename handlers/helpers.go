@@ -23,7 +23,7 @@ func NewHealthHandler(db DBPinger) *HealthHandler {
 
 func (h *HealthHandler) Home(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
-		apperror.WriteError(w, apperror.NotFound("маршрут не найден"))
+		apperror.WriteError(w, apperror.NotFound("route not found"))
 		return
 	}
 
@@ -52,7 +52,7 @@ func (h *HealthHandler) Home(w http.ResponseWriter, r *http.Request) {
 func (h *HealthHandler) Health(w http.ResponseWriter, r *http.Request) {
 	if h.db != nil {
 		if err := h.db.Ping(r.Context()); err != nil {
-			apperror.WriteError(w, apperror.Internal("база данных недоступна", err))
+			apperror.WriteError(w, apperror.Internal("database unavailable", err))
 			return
 		}
 	}
@@ -70,10 +70,10 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 
 func decodeJSON(r *http.Request, dst any) error {
 	if r.Body == nil {
-		return apperror.Validation("тело запроса пустое")
+		return apperror.Validation("request body is empty")
 	}
 	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
-		return apperror.Validation("некорректный формат JSON")
+		return apperror.Validation("invalid JSON body")
 	}
 	return nil
 }
@@ -82,7 +82,7 @@ func parseID(r *http.Request) (int64, error) {
 	raw := r.PathValue("id")
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, apperror.Validation("некорректный идентификатор")
+		return 0, apperror.Validation("invalid resource id")
 	}
 	return id, nil
 }

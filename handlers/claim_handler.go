@@ -27,7 +27,7 @@ func (h *ClaimHandler) List(w http.ResponseWriter, r *http.Request) {
 	if rawPolicy := strings.TrimSpace(r.URL.Query().Get("policyId")); rawPolicy != "" {
 		pid, err := strconv.ParseInt(rawPolicy, 10, 64)
 		if err != nil || pid <= 0 {
-			apperror.WriteError(w, apperror.Validation("некорректный параметр policyId"))
+			apperror.WriteError(w, apperror.Validation("invalid policyId parameter"))
 			return
 		}
 		filter.PolicyID = &pid
@@ -36,7 +36,7 @@ func (h *ClaimHandler) List(w http.ResponseWriter, r *http.Request) {
 	if rawUser := strings.TrimSpace(r.URL.Query().Get("userId")); rawUser != "" {
 		uid, err := strconv.ParseInt(rawUser, 10, 64)
 		if err != nil || uid <= 0 {
-			apperror.WriteError(w, apperror.Validation("некорректный параметр userId"))
+			apperror.WriteError(w, apperror.Validation("invalid userId parameter"))
 			return
 		}
 		filter.UserID = &uid

@@ -77,18 +77,18 @@ func (s *ClaimService) Create(ctx context.Context, req dto.CreateClaimRequest) (
 		return models.Claim{}, err
 	}
 	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient && policy.UserID != auth.UserID {
-		return models.Claim{}, apperror.Forbidden("нельзя подать заявку по чужому полису")
+		return models.Claim{}, apperror.Forbidden("cannot submit a claim for another user's policy")
 	}
 	if policy.Status != models.PolicyStatusActive {
-		return models.Claim{}, apperror.Conflict("подача заявки возможна только по активному полису")
+		return models.Claim{}, apperror.Conflict("claims can only be submitted for an active policy")
 	}
 
 	incident := dateOnly(incidentDate)
 	if incident.After(dateOnly(s.now())) {
-		return models.Claim{}, apperror.InvalidInput("дата страхового случая не может быть в будущем")
+		return models.Claim{}, apperror.InvalidInput("incident date cannot be in the future")
 	}
 	if incident.Before(dateOnly(policy.ValidFrom)) || incident.After(dateOnly(policy.ValidTo)) {
-		return models.Claim{}, apperror.InvalidInput("дата страхового случая не входит в срок действия полиса")
+		return models.Claim{}, apperror.InvalidInput("incident date is outside the policy validity period")
 	}
 
 	claim := models.Claim{
@@ -104,7 +104,7 @@ func (s *ClaimService) Create(ctx context.Context, req dto.CreateClaimRequest) (
 
 func (s *ClaimService) GetByID(ctx context.Context, id int64) (models.Claim, error) {
 	if id <= 0 {
-		return models.Claim{}, apperror.InvalidInput("некорректный id заявки")
+		return models.Claim{}, apperror.InvalidInput("invalid claim id")
 	}
 	claim, err := s.claimRepo.GetByID(ctx, id)
 	if err != nil {
@@ -116,7 +116,7 @@ func (s *ClaimService) GetByID(ctx context.Context, id int64) (models.Claim, err
 			return models.Claim{}, err
 		}
 		if policy.UserID != auth.UserID {
-			return models.Claim{}, apperror.Forbidden("доступ к чужой заявке запрещён")
+			return models.Claim{}, apperror.Forbidden("access to another user's claim is forbidden")
 		}
 	}
 	return claim, nil
@@ -124,11 +124,11 @@ func (s *ClaimService) GetByID(ctx context.Context, id int64) (models.Claim, err
 
 func (s *ClaimService) List(ctx context.Context, filter repository.ClaimFilter) ([]models.Claim, error) {
 	if filter.Status != nil && !filter.Status.IsValid() {
-		return nil, apperror.InvalidInput("недопустимый статус заявки")
+		return nil, apperror.InvalidInput("invalid claim status")
 	}
 	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient {
 		if filter.UserID != nil && *filter.UserID != auth.UserID {
-			return nil, apperror.Forbidden("доступ к чужим заявкам запрещён")
+			return nil, apperror.Forbidden("access to other users' claims is forbidden")
 		}
 		if filter.PolicyID != nil {
 			policy, err := s.policyRepo.GetByID(ctx, *filter.PolicyID)
@@ -136,7 +136,7 @@ func (s *ClaimService) List(ctx context.Context, filter repository.ClaimFilter) 
 				return nil, err
 			}
 			if policy.UserID != auth.UserID {
-				return nil, apperror.Forbidden("доступ к чужому полису запрещён")
+				return nil, apperror.Forbidden("access to another user's policy is forbidden")
 			}
 		}
 		uid := auth.UserID
@@ -149,10 +149,10 @@ func (s *ClaimService) List(ctx context.Context, filter repository.ClaimFilter) 
 // или валидирует сумму выплаты через стратегию для типа полиса
 func (s *ClaimService) UpdateStatus(ctx context.Context, id int64, req dto.UpdateClaimStatusRequest) (models.Claim, error) {
 	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role != models.RoleAdjuster {
-		return models.Claim{}, apperror.Forbidden("смена статуса заявки доступна только роли adjuster")
+		return models.Claim{}, apperror.Forbidden("changing claim status is only allowed for adjuster role")
 	}
 	if id <= 0 {
-		return models.Claim{}, apperror.InvalidInput("некорректный id заявки")
+		return models.Claim{}, apperror.InvalidInput("invalid claim id")
 	}
 	if err := req.Validate(); err != nil {
 		return models.Claim{}, apperror.InvalidInput(err.Error())
@@ -166,7 +166,7 @@ func (s *ClaimService) UpdateStatus(ctx context.Context, id int64, req dto.Updat
 	target := models.ClaimStatus(strings.TrimSpace(req.Status))
 	if !CanTransitionClaimStatus(current.Status, target) {
 		return models.Claim{}, apperror.Conflict(
-			fmt.Sprintf("недопустимый переход статуса заявки: %s -> %s", current.Status, target),
+			fmt.Sprintf("invalid claim status transition: %s -> %s", current.Status, target),
 		)
 	}
 
@@ -185,29 +185,29 @@ func (s *ClaimService) UpdateStatus(ctx context.Context, id int64, req dto.Updat
 				return models.Claim{}, err
 			}
 			if calculated <= 0 {
-				return models.Claim{}, apperror.Conflict("расчётная выплата по условиям полиса равна 0, заявку можно только отклонить")
+				return models.Claim{}, apperror.Conflict("calculated payout under policy terms is 0, claim can only be rejected")
 			}
 			approvedAmount = &calculated
 		} else {
 			amount := *req.ApprovedAmount
 			if amount > current.ClaimedAmount {
-				return models.Claim{}, apperror.InvalidInput("одобренная сумма не может превышать заявленную")
+				return models.Claim{}, apperror.InvalidInput("approved amount cannot exceed claimed amount")
 			}
 			if amount > policy.CoverageLimit {
-				return models.Claim{}, apperror.InvalidInput("одобренная сумма не может превышать лимит покрытия полиса")
+				return models.Claim{}, apperror.InvalidInput("approved amount cannot exceed policy coverage limit")
 			}
 			approvedAmount = &amount
 		}
 	case models.ClaimStatusPaid:
 		if req.ApprovedAmount != nil {
-			return models.Claim{}, apperror.InvalidInput("нельзя менять сумму выплаты при переводе в статус paid")
+			return models.Claim{}, apperror.InvalidInput("approved amount cannot be modified when transitioning to paid")
 		}
 		if current.ApprovedAmount == nil {
-			return models.Claim{}, apperror.Conflict("нельзя оплатить заявку без утверждённой суммы")
+			return models.Claim{}, apperror.Conflict("cannot mark claim as paid without an approved amount")
 		}
 	case models.ClaimStatusUnderReview, models.ClaimStatusRejected:
 		if req.ApprovedAmount != nil {
-			return models.Claim{}, apperror.InvalidInput("сумма выплаты указывается только при одобрении заявки")
+			return models.Claim{}, apperror.InvalidInput("approved amount can only be set when approving a claim")
 		}
 	}
 
@@ -218,14 +218,14 @@ func (s *ClaimService) UpdateStatus(ctx context.Context, id int64, req dto.Updat
 func (s *ClaimService) CalculatePayout(policy models.Policy, claimedAmount float64) (float64, error) {
 	calc, ok := s.calculators[policy.Type]
 	if !ok || calc == nil {
-		return 0, apperror.InvalidInput(fmt.Sprintf("неизвестный тип полиса: %s", policy.Type))
+		return 0, apperror.InvalidInput(fmt.Sprintf("unknown policy type: %s", policy.Type))
 	}
 	return calc.Calculate(policy, claimedAmount), nil
 }
 
 func (s *ClaimService) Delete(ctx context.Context, id int64) error {
 	if id <= 0 {
-		return apperror.InvalidInput("некорректный id заявки")
+		return apperror.InvalidInput("invalid claim id")
 	}
 	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient {
 		claim, err := s.claimRepo.GetByID(ctx, id)
@@ -237,10 +237,10 @@ func (s *ClaimService) Delete(ctx context.Context, id int64) error {
 			return err
 		}
 		if policy.UserID != auth.UserID {
-			return apperror.Forbidden("удаление чужой заявки запрещено")
+			return apperror.Forbidden("deleting another user's claim is forbidden")
 		}
 		if claim.Status != models.ClaimStatusSubmitted {
-			return apperror.Conflict("клиент может удалить только заявку в статусе submitted")
+			return apperror.Conflict("client can only delete a claim in submitted status")
 		}
 	}
 	return s.claimRepo.Delete(ctx, id)

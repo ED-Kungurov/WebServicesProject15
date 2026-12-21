@@ -15,13 +15,13 @@ func TestErrorConstructorsAndUnwrap(t *testing.T) {
 		wantTarget error
 		wantStatus int
 	}{
-		{name: "not found", err: NotFound("заявка не найдена"), wantTarget: ErrNotFound, wantStatus: http.StatusNotFound},
-		{name: "conflict", err: Conflict("дубликат"), wantTarget: ErrConflict, wantStatus: http.StatusConflict},
-		{name: "invalid input", err: InvalidInput("некорректные данные"), wantTarget: ErrInvalidInput, wantStatus: http.StatusBadRequest},
-		{name: "validation", err: Validation("поле обязательно"), wantTarget: ErrValidation, wantStatus: http.StatusBadRequest},
-		{name: "unauthorized", err: Unauthorized("требуется вход"), wantTarget: ErrUnauthorized, wantStatus: http.StatusUnauthorized},
-		{name: "forbidden", err: Forbidden("нет доступа"), wantTarget: ErrForbidden, wantStatus: http.StatusForbidden},
-		{name: "internal default", err: Internal("сбой", nil), wantTarget: ErrInternal, wantStatus: http.StatusInternalServerError},
+		{name: "not found", err: NotFound("claim not found"), wantTarget: ErrNotFound, wantStatus: http.StatusNotFound},
+		{name: "conflict", err: Conflict("duplicate"), wantTarget: ErrConflict, wantStatus: http.StatusConflict},
+		{name: "invalid input", err: InvalidInput("invalid input"), wantTarget: ErrInvalidInput, wantStatus: http.StatusBadRequest},
+		{name: "validation", err: Validation("field is required"), wantTarget: ErrValidation, wantStatus: http.StatusBadRequest},
+		{name: "unauthorized", err: Unauthorized("authentication required"), wantTarget: ErrUnauthorized, wantStatus: http.StatusUnauthorized},
+		{name: "forbidden", err: Forbidden("access denied"), wantTarget: ErrForbidden, wantStatus: http.StatusForbidden},
+		{name: "internal default", err: Internal("failure", nil), wantTarget: ErrInternal, wantStatus: http.StatusInternalServerError},
 	}
 
 	for _, tc := range tests {
@@ -41,7 +41,7 @@ func TestErrorConstructorsAndUnwrap(t *testing.T) {
 
 func TestWriteError(t *testing.T) {
 	rec := httptest.NewRecorder()
-	WriteError(rec, NotFound("полис не найден"))
+	WriteError(rec, NotFound("policy not found"))
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -51,7 +51,7 @@ func TestWriteError(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode failed: %v", err)
 	}
-	if body.Error.Code != "NOT_FOUND" || body.Error.Message != "полис не найден" {
+	if body.Error.Code != "NOT_FOUND" || body.Error.Message != "policy not found" {
 		t.Fatalf("unexpected body: %+v", body)
 	}
 }

@@ -36,21 +36,21 @@ func mapPgError(err error, op, conflictMsg, fkMsg string, fkIsConflict bool) err
 		switch pgErr.Code {
 		case pgCodeUniqueViolation:
 			if conflictMsg == "" {
-				conflictMsg = "запись с такими данными уже существует"
+				conflictMsg = "record already exists"
 			}
 			return apperror.Conflict(conflictMsg)
 		case pgCodeForeignKeyViolation:
 			if fkMsg == "" {
-				fkMsg = "связанная запись не найдена"
+				fkMsg = "related record not found"
 			}
 			if fkIsConflict {
 				return apperror.Conflict(fkMsg)
 			}
 			return apperror.InvalidInput(fkMsg)
 		case pgCodeCheckViolation:
-			return apperror.InvalidInput("данные нарушают ограничения целостности")
+			return apperror.InvalidInput("data violates integrity constraints")
 		case pgCodeInvalidTextRepr:
-			return apperror.InvalidInput("некорректный формат значения")
+			return apperror.InvalidInput("invalid value format")
 		}
 	}
 	return fmt.Errorf("%s: %w", op, err)

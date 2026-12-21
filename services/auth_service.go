@@ -48,7 +48,7 @@ func (s *AuthService) Register(ctx context.Context, req dto.RegisterRequest) (dt
 
 	_, err := s.userRepo.GetByEmail(ctx, email)
 	if err == nil {
-		return dto.AuthResponse{}, apperror.Conflict("пользователь с таким email уже существует")
+		return dto.AuthResponse{}, apperror.Conflict("user with this email already exists")
 	}
 	if !errors.Is(err, apperror.ErrNotFound) {
 		return dto.AuthResponse{}, err
@@ -61,7 +61,7 @@ func (s *AuthService) Register(ctx context.Context, req dto.RegisterRequest) (dt
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return dto.AuthResponse{}, apperror.Internal("ошибка хеширования пароля", err)
+		return dto.AuthResponse{}, apperror.Internal("failed to hash password", err)
 	}
 
 	created, err := s.userRepo.Create(ctx, models.User{
@@ -94,13 +94,13 @@ func (s *AuthService) Login(ctx context.Context, req dto.LoginRequest) (dto.Auth
 	user, err := s.userRepo.GetByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, apperror.ErrNotFound) {
-			return dto.AuthResponse{}, apperror.Unauthorized("неверный email или пароль")
+			return dto.AuthResponse{}, apperror.Unauthorized("invalid email or password")
 		}
 		return dto.AuthResponse{}, err
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		return dto.AuthResponse{}, apperror.Unauthorized("неверный email или пароль")
+		return dto.AuthResponse{}, apperror.Unauthorized("invalid email or password")
 	}
 
 	token, err := s.generateToken(user)
@@ -116,7 +116,7 @@ func (s *AuthService) Login(ctx context.Context, req dto.LoginRequest) (dto.Auth
 
 func (s *AuthService) generateToken(user models.User) (string, error) {
 	if len(s.jwtSecret) == 0 {
-		return "", apperror.Internal("JWT секрет не настроен", nil)
+		return "", apperror.Internal("JWT secret is not configured", nil)
 	}
 
 	now := time.Now()
@@ -133,14 +133,14 @@ func (s *AuthService) generateToken(user models.User) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	signed, err := token.SignedString(s.jwtSecret)
 	if err != nil {
-		return "", apperror.Internal("ошибка создания токена", err)
+		return "", apperror.Internal("failed to generate token", err)
 	}
 	return signed, nil
 }
 
 func ParseJWT(tokenStr string, secret []byte) (*TokenClaims, error) {
 	if len(secret) == 0 || strings.TrimSpace(tokenStr) == "" {
-		return nil, apperror.Unauthorized("недействительный токен")
+		return nil, apperror.Unauthorized("invalid token")
 	}
 
 	claims := &TokenClaims{}
@@ -154,11 +154,11 @@ func ParseJWT(tokenStr string, secret []byte) (*TokenClaims, error) {
 		jwt.WithExpirationRequired(),
 	)
 	if err != nil || !token.Valid {
-		return nil, apperror.Unauthorized("недействительный или истёкший токен")
+		return nil, apperror.Unauthorized("invalid or expired token")
 	}
 
 	if claims.UserID <= 0 || !models.UserRole(claims.Role).IsValid() {
-		return nil, apperror.Unauthorized("некорректные данные токена")
+		return nil, apperror.Unauthorized("invalid token claims")
 	}
 
 	return claims, nil

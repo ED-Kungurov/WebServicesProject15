@@ -545,7 +545,7 @@ components:
           example:
             error:
               code: UNAUTHORIZED
-              message: "отсутствует заголовок Authorization"
+              message: "missing Authorization header"
     Forbidden:
       description: Недостаточно прав доступа
       content:
@@ -555,7 +555,7 @@ components:
           example:
             error:
               code: FORBIDDEN
-              message: "недостаточно прав доступа"
+              message: "insufficient permissions"
     NotFound:
       description: Ресурс не найден
       content:
@@ -565,7 +565,7 @@ components:
           example:
             error:
               code: NOT_FOUND
-              message: "заявка не найдена"
+              message: "claim not found"
     Conflict:
       description: Конфликт данных или недопустимый переход статуса
       content:
@@ -575,7 +575,7 @@ components:
           example:
             error:
               code: CONFLICT
-              message: "недопустимый переход статуса заявки: submitted -> approved"
+              message: "invalid claim status transition: submitted -> approved"
     InternalError:
       description: Внутренняя ошибка сервера
       content:
@@ -585,7 +585,7 @@ components:
           example:
             error:
               code: INTERNAL_ERROR
-              message: "внутренняя ошибка сервера"
+              message: "internal server error"
 
   schemas:
     HealthResponse:
@@ -608,7 +608,7 @@ components:
           example: VALIDATION_ERROR
         message:
           type: string
-          example: "некорректный идентификатор"
+          example: "invalid resource id"
 
     ErrorResponse:
       type: object
