@@ -7,15 +7,13 @@ import (
 )
 
 var (
-	ErrNotFound          = errors.New("not found")
-	ErrConflict          = errors.New("conflict")
-	ErrInvalidInput      = errors.New("invalid input")
-	ErrValidation        = errors.New("validation error")
-	ErrUnauthorized      = errors.New("unauthorized")
-	ErrForbidden         = errors.New("forbidden")
-	ErrInvalidTransition = errors.New("invalid status transition")
-	ErrPolicyExpired     = errors.New("policy expired")
-	ErrInternal          = errors.New("internal error")
+	ErrNotFound     = errors.New("not found")
+	ErrConflict     = errors.New("conflict")
+	ErrInvalidInput = errors.New("invalid input")
+	ErrValidation   = errors.New("validation error")
+	ErrUnauthorized = errors.New("unauthorized")
+	ErrForbidden    = errors.New("forbidden")
+	ErrInternal     = errors.New("internal error")
 )
 
 type AppError struct {
@@ -102,24 +100,6 @@ func Forbidden(message string) *AppError {
 	}
 }
 
-func InvalidTransition(message string) *AppError {
-	return &AppError{
-		Code:       "INVALID_TRANSITION",
-		Message:    message,
-		HTTPStatus: http.StatusUnprocessableEntity,
-		Err:        ErrInvalidTransition,
-	}
-}
-
-func PolicyExpired(message string) *AppError {
-	return &AppError{
-		Code:       "POLICY_EXPIRED",
-		Message:    message,
-		HTTPStatus: http.StatusUnprocessableEntity,
-		Err:        ErrPolicyExpired,
-	}
-}
-
 func Internal(message string, err error) *AppError {
 	if err == nil {
 		err = ErrInternal
@@ -171,14 +151,6 @@ func WriteError(w http.ResponseWriter, err error) {
 		case errors.Is(err, ErrConflict):
 			status = http.StatusConflict
 			code = "CONFLICT"
-			message = err.Error()
-		case errors.Is(err, ErrInvalidTransition):
-			status = http.StatusUnprocessableEntity
-			code = "INVALID_TRANSITION"
-			message = err.Error()
-		case errors.Is(err, ErrPolicyExpired):
-			status = http.StatusUnprocessableEntity
-			code = "POLICY_EXPIRED"
 			message = err.Error()
 		}
 	}

@@ -21,8 +21,6 @@ func TestErrorConstructorsAndUnwrap(t *testing.T) {
 		{name: "validation", err: Validation("поле обязательно"), wantTarget: ErrValidation, wantStatus: http.StatusBadRequest},
 		{name: "unauthorized", err: Unauthorized("требуется вход"), wantTarget: ErrUnauthorized, wantStatus: http.StatusUnauthorized},
 		{name: "forbidden", err: Forbidden("нет доступа"), wantTarget: ErrForbidden, wantStatus: http.StatusForbidden},
-		{name: "invalid transition", err: InvalidTransition("нельзя сменить статус"), wantTarget: ErrInvalidTransition, wantStatus: http.StatusUnprocessableEntity},
-		{name: "policy expired", err: PolicyExpired("полис истёк"), wantTarget: ErrPolicyExpired, wantStatus: http.StatusUnprocessableEntity},
 		{name: "internal default", err: Internal("сбой", nil), wantTarget: ErrInternal, wantStatus: http.StatusInternalServerError},
 	}
 

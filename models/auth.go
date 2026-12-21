@@ -6,7 +6,7 @@ type authContextKey struct{}
 
 type AuthInfo struct {
 	UserID int64
-  Role   UserRole
+	Role   UserRole
 }
 
 func WithAuth(ctx context.Context, userID int64, role UserRole) context.Context {

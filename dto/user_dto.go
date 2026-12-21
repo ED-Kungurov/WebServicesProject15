@@ -9,7 +9,7 @@ import (
 
 const (
 	minPasswordLength = 8
-	maxPasswordBytes = 72
+	maxPasswordBytes  = 72
 )
 
 // RegisterRequest - тело запроса на регистрацию

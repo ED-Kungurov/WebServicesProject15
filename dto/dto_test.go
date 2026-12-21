@@ -200,7 +200,7 @@ func TestResponseMappersAndJSON(t *testing.T) {
 		UpdatedAt:      now,
 	}
 	claimResp := NewClaimResponse(claim)
-	approved = 1 
+	approved = 1
 	if claimResp.ApprovedAmount == nil || *claimResp.ApprovedAmount != 140000.0 {
 		t.Fatalf("expected isolated copy of ApprovedAmount, got %v", claimResp.ApprovedAmount)
 	}
