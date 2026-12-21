@@ -31,6 +31,9 @@ func SetupRoutes(
 
 	mux.HandleFunc("GET /", health.Home)
 	mux.HandleFunc("GET /health", health.Health)
+	mux.HandleFunc("GET /swagger", swaggerUIHandler)
+	mux.HandleFunc("GET /swagger/", swaggerUIHandler)
+	mux.HandleFunc("GET /swagger/openapi.yaml", openAPISpecHandler)
 
 	mux.HandleFunc("POST /api/auth/register", auth.Register)
 	mux.HandleFunc("POST /api/auth/login", auth.Login)

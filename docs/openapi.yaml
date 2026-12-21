@@ -1,0 +1,907 @@
+openapi: 3.0.3
+info:
+  title: Insurance Claims API
+  version: 1.0.0
+  description: |
+    Веб-сервис на Go для автоматизации урегулирования страховых случаев.
+
+    **Роли пользователей:**
+    - `client` — владелец полисов и податель заявок
+    - `adjuster` — урегулировщик, переводящий заявки по статусам и утверждающий выплаты
+
+    **Расчёт выплаты (паттерн Strategy):**
+    - `auto` — безусловная франшиза: `min(max(claimedAmount - deductible, 0), coverageLimit)`
+    - `health` — франшиза + 80% покрытие: `min(max(claimedAmount - deductible, 0) * 0.8, coverageLimit)`
+    - `property` — условная франшиза: `0` при `claimedAmount <= deductible`, иначе `min(claimedAmount, coverageLimit)`
+
+    **Переходы статусов заявки:**
+    `submitted -> under_review -> approved | rejected`, `approved -> paid`
+
+    Для работы с защищёнными эндпоинтами получите JWT через `POST /api/auth/login` или
+    `POST /api/auth/register` и введите токен в кнопке **Authorize**.
+
+servers:
+  - url: /
+    description: Текущий сервер
+
+tags:
+  - name: System
+    description: Проверка состояния сервиса
+  - name: Auth
+    description: Регистрация и вход с выдачей JWT
+  - name: Policies
+    description: Управление страховыми полисами
+  - name: Claims
+    description: Подача и урегулирование страховых случаев
+
+paths:
+  /health:
+    get:
+      tags:
+        - System
+      summary: Проверка состояния сервиса и подключения к БД
+      operationId: getHealth
+      responses:
+        "200":
+          description: Сервис и база данных доступны
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Регистрация нового пользователя
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Пользователь создан и получил JWT-токен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Вход пользователя по email и паролю
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Успешная аутентификация
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/policies:
+    get:
+      tags:
+        - Policies
+      summary: Получить список страховых полисов
+      operationId: listPolicies
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: query
+          description: Фильтр по ID владельца полиса
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: status
+          in: query
+          description: Фильтр по статусу полиса
+          required: false
+          schema:
+            $ref: "#/components/schemas/PolicyStatus"
+      responses:
+        "200":
+          description: Список полисов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PolicyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    post:
+      tags:
+        - Policies
+      summary: Создать страховой полис
+      operationId: createPolicy
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePolicyRequest"
+      responses:
+        "201":
+          description: Полис создан
+          headers:
+            Location:
+              description: URI созданного полиса
+              schema:
+                type: string
+                example: /api/policies/1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/policies/{id}:
+    get:
+      tags:
+        - Policies
+      summary: Получить полис по ID
+      operationId: getPolicyById
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      responses:
+        "200":
+          description: Данные полиса
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    patch:
+      tags:
+        - Policies
+      summary: Изменить статус полиса
+      description: Допустимые переходы — `active -> expired` и `active -> cancelled`.
+      operationId: updatePolicyStatus
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePolicyStatusRequest"
+      responses:
+        "200":
+          description: Статус полиса обновлён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    delete:
+      tags:
+        - Policies
+      summary: Удалить полис по ID
+      description: Невозможно удалить полис, если к нему привязаны заявки.
+      operationId: deletePolicy
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      responses:
+        "204":
+          description: Полис удалён
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/policies/{id}/status:
+    patch:
+      tags:
+        - Policies
+      summary: Изменить статус полиса (алиас PATCH /api/policies/{id})
+      operationId: updatePolicyStatusAlias
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePolicyStatusRequest"
+      responses:
+        "200":
+          description: Статус полиса обновлён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/claims:
+    get:
+      tags:
+        - Claims
+      summary: Получить список страховых заявок
+      operationId: listClaims
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: policyId
+          in: query
+          description: Фильтр по ID полиса
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: userId
+          in: query
+          description: Фильтр по ID владельца полиса
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: status
+          in: query
+          description: Фильтр по статусу заявки
+          required: false
+          schema:
+            $ref: "#/components/schemas/ClaimStatus"
+      responses:
+        "200":
+          description: Список заявок
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClaimResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    post:
+      tags:
+        - Claims
+      summary: Подать новую страховую заявку
+      description: |
+        Полис должен быть в статусе `active`, а `incidentDate` — не в будущем и в пределах
+        срока действия полиса `[validFrom, validTo]`.
+      operationId: createClaim
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClaimRequest"
+      responses:
+        "201":
+          description: Заявка создана в статусе `submitted`
+          headers:
+            Location:
+              description: URI созданной заявки
+              schema:
+                type: string
+                example: /api/claims/1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/claims/{id}:
+    get:
+      tags:
+        - Claims
+      summary: Получить страховую заявку по ID
+      operationId: getClaimById
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      responses:
+        "200":
+          description: Данные заявки
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    patch:
+      tags:
+        - Claims
+      summary: Изменить статус страховой заявки (только adjuster)
+      description: |
+        Доступно только пользователям с ролью `adjuster`.
+        Если при переводе `under_review -> approved` не передать `approvedAmount`, сумма
+        рассчитается автоматически по стратегии для типа полиса.
+      operationId: updateClaimStatus
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClaimStatusRequest"
+      responses:
+        "200":
+          description: Статус заявки обновлён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    delete:
+      tags:
+        - Claims
+      summary: Удалить страховую заявку по ID
+      operationId: deleteClaim
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      responses:
+        "204":
+          description: Заявка удалена
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/claims/{id}/status:
+    patch:
+      tags:
+        - Claims
+      summary: Изменить статус заявки (алиас PATCH /api/claims/{id}, только adjuster)
+      operationId: updateClaimStatusAlias
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClaimStatusRequest"
+      responses:
+        "200":
+          description: Статус заявки обновлён
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Введите JWT-токен (без префикса Bearer)
+
+  parameters:
+    ResourceID:
+      name: id
+      in: path
+      required: true
+      description: Идентификатор ресурса
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+  responses:
+    BadRequest:
+      description: Ошибка валидации или некорректный запрос
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: "claimedAmount: must be greater than 0"
+    Unauthorized:
+      description: Отсутствует или недействителен JWT-токен
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: "отсутствует заголовок Authorization"
+    Forbidden:
+      description: Недостаточно прав доступа
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: FORBIDDEN
+              message: "недостаточно прав доступа"
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: NOT_FOUND
+              message: "заявка не найдена"
+    Conflict:
+      description: Конфликт данных или недопустимый переход статуса
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: CONFLICT
+              message: "недопустимый переход статуса заявки: submitted -> approved"
+    InternalError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: "внутренняя ошибка сервера"
+
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: ok
+
+    ErrorBody:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: "некорректный идентификатор"
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorBody"
+
+    UserRole:
+      type: string
+      enum:
+        - client
+        - adjuster
+      example: client
+
+    PolicyType:
+      type: string
+      enum:
+        - auto
+        - health
+        - property
+      example: auto
+
+    PolicyStatus:
+      type: string
+      enum:
+        - active
+        - expired
+        - cancelled
+      example: active
+
+    ClaimStatus:
+      type: string
+      enum:
+        - submitted
+        - under_review
+        - approved
+        - rejected
+        - paid
+      example: submitted
+
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: client@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          example: secret123
+        role:
+          $ref: "#/components/schemas/UserRole"
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: client@example.com
+        password:
+          type: string
+          format: password
+          example: secret123
+
+    UserResponse:
+      type: object
+      required:
+        - id
+        - email
+        - role
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        email:
+          type: string
+          format: email
+          example: client@example.com
+        role:
+          $ref: "#/components/schemas/UserRole"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-12-20T12:00:00Z"
+
+    AuthResponse:
+      type: object
+      required:
+        - token
+        - user
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        user:
+          $ref: "#/components/schemas/UserResponse"
+
+    CreatePolicyRequest:
+      type: object
+      required:
+        - policyNumber
+        - type
+        - coverageLimit
+        - validFrom
+        - validTo
+      properties:
+        userId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        policyNumber:
+          type: string
+          example: POL-2026-001
+        type:
+          $ref: "#/components/schemas/PolicyType"
+        coverageLimit:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+          example: 500000
+        deductible:
+          type: number
+          format: double
+          minimum: 0
+          default: 0
+          example: 20000
+        validFrom:
+          type: string
+          format: date
+          example: "2026-01-01"
+        validTo:
+          type: string
+          format: date
+          example: "2026-12-31"
+        status:
+          $ref: "#/components/schemas/PolicyStatus"
+
+    UpdatePolicyStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: "#/components/schemas/PolicyStatus"
+
+    PolicyResponse:
+      type: object
+      required:
+        - id
+        - userId
+        - policyNumber
+        - type
+        - coverageLimit
+        - deductible
+        - validFrom
+        - validTo
+        - status
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        userId:
+          type: integer
+          format: int64
+          example: 1
+        policyNumber:
+          type: string
+          example: POL-2026-001
+        type:
+          $ref: "#/components/schemas/PolicyType"
+        coverageLimit:
+          type: number
+          format: double
+          example: 500000
+        deductible:
+          type: number
+          format: double
+          example: 20000
+        validFrom:
+          type: string
+          format: date
+          example: "2026-01-01"
+        validTo:
+          type: string
+          format: date
+          example: "2026-12-31"
+        status:
+          $ref: "#/components/schemas/PolicyStatus"
+
+    CreateClaimRequest:
+      type: object
+      required:
+        - policyId
+        - incidentDate
+        - description
+        - claimedAmount
+      properties:
+        policyId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 1
+        incidentDate:
+          type: string
+          format: date
+          example: "2026-06-15"
+        description:
+          type: string
+          example: Повреждение бампера при ДТП
+        claimedAmount:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+          example: 120000
+
+    UpdateClaimStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: "#/components/schemas/ClaimStatus"
+        approvedAmount:
+          type: number
+          format: double
+          nullable: true
+          exclusiveMinimum: true
+          minimum: 0
+          description: Опционально при переходе в `approved`; если не задано, рассчитывается автоматически
+          example: 100000
+
+    ClaimResponse:
+      type: object
+      required:
+        - id
+        - policyId
+        - incidentDate
+        - description
+        - claimedAmount
+        - approvedAmount
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        policyId:
+          type: integer
+          format: int64
+          example: 1
+        incidentDate:
+          type: string
+          format: date
+          example: "2026-06-15"
+        description:
+          type: string
+          example: Повреждение бампера при ДТП
+        claimedAmount:
+          type: number
+          format: double
+          example: 120000
+        approvedAmount:
+          type: number
+          format: double
+          nullable: true
+          example: 100000
+        status:
+          $ref: "#/components/schemas/ClaimStatus"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-12-20T12:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-12-20T12:30:00Z"
