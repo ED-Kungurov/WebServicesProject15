@@ -107,15 +107,30 @@ func TestPolicyStatusRequiresAdjusterRole(t *testing.T) {
 
 	clientToken := makeToken(models.RoleClient)
 
-	for _, path := range []string{"/api/policies/1", "/api/policies/1/status"} {
-		req := httptest.NewRequest(http.MethodPatch, path, strings.NewReader(`{"status":"cancelled"}`))
+	for _, tc := range []struct {
+		method string
+		path   string
+		body   string
+	}{
+		{method: http.MethodPatch, path: "/api/policies/1", body: `{"status":"cancelled"}`},
+		{method: http.MethodPatch, path: "/api/policies/1/status", body: `{"status":"cancelled"}`},
+		{method: http.MethodDelete, path: "/api/policies/1"},
+		{method: http.MethodDelete, path: "/api/claims/1"},
+	} {
+		var bodyReader io.Reader
+		if tc.body != "" {
+			bodyReader = strings.NewReader(tc.body)
+		}
+		req := httptest.NewRequest(tc.method, tc.path, bodyReader)
 		req.Header.Set("Authorization", "Bearer "+clientToken)
-		req.Header.Set("Content-Type", "application/json")
+		if tc.body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusForbidden {
-			t.Fatalf("PATCH %s with client role: status = %d, want 403 (body: %s)", path, rec.Code, rec.Body.String())
+			t.Fatalf("%s %s with client role: status = %d, want 403 (body: %s)", tc.method, tc.path, rec.Code, rec.Body.String())
 		}
 	}
 }

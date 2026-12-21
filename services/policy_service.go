@@ -138,6 +138,9 @@ func (s *PolicyService) List(ctx context.Context, filter repository.PolicyFilter
 }
 
 func (s *PolicyService) UpdateStatus(ctx context.Context, id int64, req dto.UpdatePolicyStatusRequest) (models.Policy, error) {
+	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role != models.RoleAdjuster {
+		return models.Policy{}, apperror.Forbidden("updating policy status is only allowed for adjuster role")
+	}
 	if id <= 0 {
 		return models.Policy{}, apperror.InvalidInput("invalid policy id")
 	}
@@ -148,9 +151,6 @@ func (s *PolicyService) UpdateStatus(ctx context.Context, id int64, req dto.Upda
 	current, err := s.policyRepo.GetByID(ctx, id)
 	if err != nil {
 		return models.Policy{}, err
-	}
-	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient && current.UserID != auth.UserID {
-		return models.Policy{}, apperror.Forbidden("managing another user's policy is forbidden")
 	}
 
 	target := models.PolicyStatus(strings.TrimSpace(req.Status))
@@ -164,17 +164,11 @@ func (s *PolicyService) UpdateStatus(ctx context.Context, id int64, req dto.Upda
 }
 
 func (s *PolicyService) Delete(ctx context.Context, id int64) error {
+	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role != models.RoleAdjuster {
+		return apperror.Forbidden("deleting a policy is only allowed for adjuster role")
+	}
 	if id <= 0 {
 		return apperror.InvalidInput("invalid policy id")
-	}
-	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient {
-		current, err := s.policyRepo.GetByID(ctx, id)
-		if err != nil {
-			return err
-		}
-		if current.UserID != auth.UserID {
-			return apperror.Forbidden("deleting another user's policy is forbidden")
-		}
 	}
 	return s.policyRepo.Delete(ctx, id)
 }

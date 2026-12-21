@@ -199,12 +199,12 @@ go test -v ./...
 | `POST` | `/api/policies` | JWT | Создать полис (`201` + `Location`) |
 | `GET` | `/api/policies/{id}` | JWT | Получить полис по ID |
 | `PATCH` | `/api/policies/{id}` | JWT (`adjuster`) | Сменить статус полиса |
-| `DELETE` | `/api/policies/{id}` | JWT | Удалить полис (`204`) |
+| `DELETE` | `/api/policies/{id}` | JWT (`adjuster`) | Удалить полис (`204`) |
 | `GET` | `/api/claims` | JWT | Список заявок (`?policyId=`, `?userId=`, `?status=`) |
 | `POST` | `/api/claims` | JWT | Создать заявку (`201` + `Location`) |
 | `GET` | `/api/claims/{id}` | JWT | Получить заявку по ID |
 | `PATCH` | `/api/claims/{id}` | JWT (`adjuster`) | Сменить статус / утвердить выплату |
-| `DELETE` | `/api/claims/{id}` | JWT | Удалить заявку (`204`) |
+| `DELETE` | `/api/claims/{id}` | JWT (`adjuster`) | Удалить заявку (`204`) |
 
 Единый формат ошибок:
 
@@ -292,9 +292,9 @@ curl -X PATCH http://localhost:8080/api/policies/1 \
   -H "Content-Type: application/json" \
   -d '{"status": "cancelled"}'
 
-# Удалить полис (204 No Content, если нет привязанных заявок)
+# Удалить полис (только adjuster; 204 No Content, если нет привязанных заявок)
 curl -i -X DELETE http://localhost:8080/api/policies/1 \
-  -H "Authorization: Bearer $CLIENT_TOKEN"
+  -H "Authorization: Bearer $ADJUSTER_TOKEN"
 ```
 
 ### 5. CRUD и урегулирование заявок (`/api/claims`)
@@ -333,7 +333,7 @@ curl -X PATCH http://localhost:8080/api/claims/1 \
   -H "Content-Type: application/json" \
   -d '{"status": "paid"}'
 
-# Удалить заявку (204 No Content)
+# Удалить заявку (только adjuster; 204 No Content)
 curl -i -X DELETE http://localhost:8080/api/claims/1 \
-  -H "Authorization: Bearer $CLIENT_TOKEN"
+  -H "Authorization: Bearer $ADJUSTER_TOKEN"
 ```

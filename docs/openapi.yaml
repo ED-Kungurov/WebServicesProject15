@@ -244,8 +244,8 @@ paths:
     delete:
       tags:
         - Policies
-      summary: Удалить полис по ID
-      description: Невозможно удалить полис, если к нему привязаны заявки.
+      summary: Удалить полис по ID (только adjuster)
+      description: Доступно только пользователям с ролью `adjuster`. Невозможно удалить полис, если к нему привязаны заявки.
       operationId: deletePolicy
       security:
         - BearerAuth: []
@@ -258,6 +258,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -456,7 +458,8 @@ paths:
     delete:
       tags:
         - Claims
-      summary: Удалить страховую заявку по ID
+      summary: Удалить страховую заявку по ID (только adjuster)
+      description: Доступно только пользователям с ролью `adjuster`.
       operationId: deleteClaim
       security:
         - BearerAuth: []
@@ -469,6 +472,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":

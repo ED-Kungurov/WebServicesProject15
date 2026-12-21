@@ -224,24 +224,11 @@ func (s *ClaimService) CalculatePayout(policy models.Policy, claimedAmount float
 }
 
 func (s *ClaimService) Delete(ctx context.Context, id int64) error {
+	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role != models.RoleAdjuster {
+		return apperror.Forbidden("deleting a claim is only allowed for adjuster role")
+	}
 	if id <= 0 {
 		return apperror.InvalidInput("invalid claim id")
-	}
-	if auth, ok := models.AuthFromContext(ctx); ok && auth.Role == models.RoleClient {
-		claim, err := s.claimRepo.GetByID(ctx, id)
-		if err != nil {
-			return err
-		}
-		policy, err := s.policyRepo.GetByID(ctx, claim.PolicyID)
-		if err != nil {
-			return err
-		}
-		if policy.UserID != auth.UserID {
-			return apperror.Forbidden("deleting another user's claim is forbidden")
-		}
-		if claim.Status != models.ClaimStatusSubmitted {
-			return apperror.Conflict("client can only delete a claim in submitted status")
-		}
 	}
 	return s.claimRepo.Delete(ctx, id)
 }

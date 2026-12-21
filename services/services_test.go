@@ -419,3 +419,67 @@ func TestClaimServiceLifecycleAndStrategy(t *testing.T) {
 		t.Fatalf("expected ErrConflict for rejected -> paid, got %v", err)
 	}
 }
+
+func TestServicesAdjusterOnlyOperations(t *testing.T) {
+	clientCtx := models.WithAuth(context.Background(), 1, models.RoleClient)
+	adjusterCtx := models.WithAuth(context.Background(), 2, models.RoleAdjuster)
+
+	userRepo := &fakeUserRepo{users: map[int64]models.User{
+		1: {ID: 1, Email: "client@example.com", Role: models.RoleClient},
+	}}
+	policyRepo := &fakePolicyRepo{
+		policies: map[int64]models.Policy{
+			1: {
+				ID:            1,
+				UserID:        1,
+				PolicyNumber:  "POL-1",
+				Type:          models.PolicyTypeAuto,
+				CoverageLimit: 300000,
+				Deductible:    20000,
+				ValidFrom:     time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+				ValidTo:       time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC),
+				Status:        models.PolicyStatusActive,
+			},
+		},
+		nextID: 1,
+	}
+	claimRepo := &fakeClaimRepo{
+		claims: map[int64]models.Claim{
+			1: {
+				ID:            1,
+				PolicyID:      1,
+				IncidentDate:  time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC),
+				Description:   "ДТП",
+				ClaimedAmount: 100000,
+				Status:        models.ClaimStatusSubmitted,
+			},
+		},
+		nextID: 1,
+	}
+
+	policySvc := NewPolicyService(policyRepo, userRepo)
+	claimSvc := NewClaimService(claimRepo, policyRepo)
+
+	if _, err := policySvc.UpdateStatus(clientCtx, 1, dto.UpdatePolicyStatusRequest{Status: "cancelled"}); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("PolicyService.UpdateStatus for client: got %v, want ErrForbidden", err)
+	}
+	if err := policySvc.Delete(clientCtx, 1); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("PolicyService.Delete for client: got %v, want ErrForbidden", err)
+	}
+	if _, err := claimSvc.UpdateStatus(clientCtx, 1, dto.UpdateClaimStatusRequest{Status: "under_review"}); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("ClaimService.UpdateStatus for client: got %v, want ErrForbidden", err)
+	}
+	if err := claimSvc.Delete(clientCtx, 1); !errors.Is(err, apperror.ErrForbidden) {
+		t.Fatalf("ClaimService.Delete for client: got %v, want ErrForbidden", err)
+	}
+
+	if err := claimSvc.Delete(adjusterCtx, 1); err != nil {
+		t.Fatalf("ClaimService.Delete for adjuster failed: %v", err)
+	}
+	if _, err := policySvc.UpdateStatus(adjusterCtx, 1, dto.UpdatePolicyStatusRequest{Status: "cancelled"}); err != nil {
+		t.Fatalf("PolicyService.UpdateStatus for adjuster failed: %v", err)
+	}
+	if err := policySvc.Delete(adjusterCtx, 1); err != nil {
+		t.Fatalf("PolicyService.Delete for adjuster failed: %v", err)
+	}
+}
