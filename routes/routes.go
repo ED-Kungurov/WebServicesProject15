@@ -41,8 +41,8 @@ func SetupRoutes(
 	mux.Handle("GET /api/policies", protected(policies.List))
 	mux.Handle("POST /api/policies", protected(policies.Create))
 	mux.Handle("GET /api/policies/{id}", protected(policies.GetByID))
-	mux.Handle("PATCH /api/policies/{id}", protected(policies.UpdateStatus))
-	mux.Handle("PATCH /api/policies/{id}/status", protected(policies.UpdateStatus))
+	mux.Handle("PATCH /api/policies/{id}", adjuster(policies.UpdateStatus))
+	mux.Handle("PATCH /api/policies/{id}/status", adjuster(policies.UpdateStatus))
 	mux.Handle("DELETE /api/policies/{id}", protected(policies.Delete))
 
 	mux.Handle("GET /api/claims", protected(claims.List))

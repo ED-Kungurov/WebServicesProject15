@@ -198,7 +198,7 @@ go test -v ./...
 | `GET` | `/api/policies` | JWT | Список полисов (`?userId=`, `?status=`) |
 | `POST` | `/api/policies` | JWT | Создать полис (`201` + `Location`) |
 | `GET` | `/api/policies/{id}` | JWT | Получить полис по ID |
-| `PATCH` | `/api/policies/{id}` | JWT | Сменить статус полиса |
+| `PATCH` | `/api/policies/{id}` | JWT (`adjuster`) | Сменить статус полиса |
 | `DELETE` | `/api/policies/{id}` | JWT | Удалить полис (`204`) |
 | `GET` | `/api/claims` | JWT | Список заявок (`?policyId=`, `?userId=`, `?status=`) |
 | `POST` | `/api/claims` | JWT | Создать заявку (`201` + `Location`) |
@@ -286,9 +286,9 @@ curl -H "Authorization: Bearer $CLIENT_TOKEN" \
 curl -H "Authorization: Bearer $CLIENT_TOKEN" \
   http://localhost:8080/api/policies/1
 
-# Сменить статус полиса
+# Сменить статус полиса (только adjuster)
 curl -X PATCH http://localhost:8080/api/policies/1 \
-  -H "Authorization: Bearer $CLIENT_TOKEN" \
+  -H "Authorization: Bearer $ADJUSTER_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"status": "cancelled"}'
 

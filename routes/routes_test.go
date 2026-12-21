@@ -7,8 +7,13 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 
 	"insurance-claims-api/handlers"
+	"insurance-claims-api/models"
+	"insurance-claims-api/services"
 )
 
 func TestSwaggerEndpoints(t *testing.T) {
@@ -70,4 +75,47 @@ func TestSwaggerEndpoints(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestPolicyStatusRequiresAdjusterRole(t *testing.T) {
+	const secret = "test-secret"
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	router := SetupRoutes(
+		handlers.NewHealthHandler(nil),
+		handlers.NewAuthHandler(nil),
+		handlers.NewPolicyHandler(nil),
+		handlers.NewClaimHandler(nil),
+		secret,
+		logger,
+	)
+
+	makeToken := func(role models.UserRole) string {
+		t.Helper()
+		claims := services.TokenClaims{
+			UserID: 1,
+			Role:   string(role),
+			RegisteredClaims: jwt.RegisteredClaims{
+				ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+			},
+		}
+		tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+		if err != nil {
+			t.Fatalf("sign token: %v", err)
+		}
+		return tok
+	}
+
+	clientToken := makeToken(models.RoleClient)
+
+	for _, path := range []string{"/api/policies/1", "/api/policies/1/status"} {
+		req := httptest.NewRequest(http.MethodPatch, path, strings.NewReader(`{"status":"cancelled"}`))
+		req.Header.Set("Authorization", "Bearer "+clientToken)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("PATCH %s with client role: status = %d, want 403 (body: %s)", path, rec.Code, rec.Body.String())
+		}
+	}
 }
