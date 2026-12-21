@@ -16,6 +16,7 @@ import (
 	"insurance-claims-api/repository"
 	"insurance-claims-api/routes"
 	"insurance-claims-api/services"
+	sqlmigrations "insurance-claims-api/sql"
 )
 
 func main() {
@@ -27,12 +28,22 @@ func main() {
 		os.Exit(1)
 	}
 
-	db, err := database.Open(context.Background(), cfg.DBDSN)
+	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 30*time.Second)
+	db, err := database.Open(startupCtx, cfg.DBDSN)
 	if err != nil {
+		cancelStartup()
 		logger.Error("database error", "err", err)
 		os.Exit(1)
 	}
 	defer db.Close()
+
+	if err := db.Migrate(startupCtx, sqlmigrations.UpMigrations); err != nil {
+		cancelStartup()
+		logger.Error("migration error", "err", err)
+		os.Exit(1)
+	}
+	cancelStartup()
+	logger.Info("database migrations applied")
 
 	userRepo := repository.NewPostgresUserRepository(db.DB)
 	policyRepo := repository.NewPostgresPolicyRepository(db.DB)
